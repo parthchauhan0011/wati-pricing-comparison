@@ -10,8 +10,7 @@
 <script>
 /* Set the theme before paint so there is no flash. */
 (function(){ var t=null; try{ t=localStorage.getItem("wfm-theme"); }catch(e){}
-  if(!t) t = (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
-  document.documentElement.setAttribute("data-theme", t); })();
+  document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); })();
 </script>
 <style>
 /* =========================================================
@@ -385,6 +384,17 @@ footer{ margin: 28px 0 48px; font-size: 12.5px; color: var(--text-subtle); displ
   .cat > summary{ padding: 14px 12px; }
   .catnote{ margin: -6px 12px 10px; }
 }
+
+/* Name prompt */
+.who{ position: fixed; right: 20px; bottom: 20px; z-index: 50; width: 330px; max-width: calc(100vw - 28px); background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--r-lg); box-shadow: 0 12px 32px rgba(0,0,0,.18); padding: 16px; }
+.who p{ margin: 0 0 10px; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+.who p b{ color: var(--text); font-weight: 500; }
+.who__row{ display:flex; gap: 8px; }
+.who__row .w-input{ height: 40px; background: var(--surface); color: var(--text); }
+.who__row .w-btn{ height: 40px; }
+.who__skip{ margin-top: 8px; border: 0; background: none; color: var(--text-subtle); font: 400 13px/1 var(--font-sans); cursor: pointer; padding: 4px 0; }
+#whoFoot a{ color: inherit; }
+@media (max-width: 760px){ .who{ right: 14px; left: 14px; bottom: 14px; width: auto; } }
 @media print{
   .head{ position: static; }
   table.fm thead th{ position: static; }
@@ -421,10 +431,16 @@ footer{ margin: 28px 0 48px; font-size: 12.5px; color: var(--text-subtle); displ
 
 <main class="wrap" id="main"></main>
 
+<div class="who hidden" id="who" role="dialog" aria-label="Add your name">
+  <p><b>Piloting this page?</b> Add your name so we can see who finds it useful.</p>
+  <div class="who__row"><input id="whoName" class="w-input" type="text" maxlength="60" placeholder="Your name" autocomplete="name"><button class="w-btn w-btn--plain" id="whoSave" type="button">Save</button></div>
+  <button class="who__skip" id="whoSkip" type="button">Not now</button>
+</div>
+
 <div class="wrap"><div id="empty" class="empty hidden">No match in this region.</div>
 <footer>
   <span>Sources: rate card sheet, #product-updates-gtm, #pricing_updates_gtm, wati.io/pricing-comparison, support.wati.io, Chargebee check of 21 Dec 2026. List prices, before discounts.</span>
-  <span>Checked 22 Dec 2026 · wati.io</span>
+  <span><span id="whoFoot"></span> Checked 22 Dec 2026 · wati.io</span>
 </footer></div>
 
 <script>
@@ -1047,7 +1063,7 @@ var current = null;
 var btnWrap = document.getElementById("regionBtns");
 REGIONS.forEach(function(R){
   var b = document.createElement("button"); b.type = "button"; b.textContent = R.name; b.dataset.r = R.id;
-  b.addEventListener("click", function(){ show(R.id, true); });
+  b.addEventListener("click", function(){ if (R.id !== current) track("region", R.id, "from " + current + " via nav"); show(R.id, true); });
   btnWrap.appendChild(b);
 });
 var jump = document.getElementById("jump");
@@ -1055,7 +1071,7 @@ jump.innerHTML = '<option value="">Jump to section</option>' + SECTIONS.map(func
 jump.addEventListener("change", function(){
   if (!jump.value) return;
   var el = document.getElementById(current + "-" + jump.value);
-  if (el){ el.open = true; scrollToEl(el); }
+  if (el){ el.open = true; scrollToEl(el); track("jump", current, jump.value); }
   jump.value = "";
 });
 
@@ -1071,13 +1087,13 @@ function show(id, push){
 }
 
 var detailsBtn = document.getElementById("detailsBtn");
-function setDetails(on){ document.body.classList.toggle("details", on); detailsBtn.setAttribute("aria-pressed", on ? "true" : "false"); store("wfm-details", on ? "1" : "0"); syncStick(); }
-detailsBtn.addEventListener("click", function(){ setDetails(!document.body.classList.contains("details")); });
-setDetails(store("wfm-details") === "1");
+function setDetails(on){ document.body.classList.toggle("details", on); detailsBtn.setAttribute("aria-pressed", on ? "true" : "false"); syncStick(); }
+detailsBtn.addEventListener("click", function(){ var on = !document.body.classList.contains("details"); setDetails(on); track("details", current, on ? "on" : "off"); });
+setDetails(false);
 
 document.getElementById("themeBtn").addEventListener("click", function(){
   var t = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", t); store("wfm-theme", t);
+  document.documentElement.setAttribute("data-theme", t); store("wfm-theme", t); track("theme", current, t);
 });
 
 /* Search and filters */
@@ -1123,12 +1139,22 @@ function apply(){
       if (n) others.push([R, n]);
     });
     hint.appendChild(document.createTextNode(hits + " match" + (hits === 1 ? "" : "es") + " here."));
-    others.forEach(function(o){ var b = document.createElement("button"); b.type = "button"; b.textContent = o[0].name + " (" + o[1] + ")"; b.addEventListener("click", function(){ show(o[0].id, true); }); hint.appendChild(b); });
+    others.forEach(function(o){ var b = document.createElement("button"); b.type = "button"; b.textContent = o[0].name + " (" + o[1] + ")"; b.addEventListener("click", function(){ track("region", o[0].id, "from " + current + " via search"); show(o[0].id, true); }); hint.appendChild(b); });
   }
   syncStick();
 }
-var tmr; q.addEventListener("input", function(){ clearTimeout(tmr); tmr = setTimeout(apply, 110); });
-diff.addEventListener("change", apply);
+var tmr, stmr, lastLogged = ""; q.addEventListener("input", function(){
+  clearTimeout(tmr); tmr = setTimeout(apply, 110);
+  /* Log a search once the person stops typing, not every keystroke. */
+  clearTimeout(stmr); stmr = setTimeout(function(){
+    var term = q.value.trim().toLowerCase();
+    if (term.length < 2 || term === lastLogged) return;
+    lastLogged = term;
+    var n = document.getElementById(current).querySelectorAll("tbody tr:not(.hidden)").length;
+    track("search", current, n ? term : "no match: " + term);
+  }, 1500);
+});
+diff.addEventListener("change", function(){ apply(); track("diff", current, diff.checked ? "on" : "off"); });
 document.addEventListener("keydown", function(e){
   var tag = document.activeElement && document.activeElement.tagName;
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(tag)){ e.preventDefault(); q.focus(); q.select(); }
@@ -1148,8 +1174,83 @@ function fromHash(){
   show(reg ? reg.id : (store("wfm-region") || REGIONS[0].id), false);
   if (reg && h !== reg.id){ var el = document.getElementById(h); if (el){ el.open = true; setTimeout(function(){ scrollToEl(el); }, 40); } }
 }
-window.addEventListener("hashchange", fromHash);
+window.addEventListener("hashchange", function(){ var before = current; fromHash(); if (current !== before) track("region", current, "from " + before + " via link"); });
 fromHash(); syncStick();
+
+
+/* =====================================================================
+   USAGE LOG
+   Paste the Apps Script Web app URL (ends in /exec) below. Empty = nothing is sent.
+   ===================================================================== */
+var LOG_ENDPOINT = "https://script.google.com/macros/s/AKfycbxBUsXDOFfaApQwYkIRxd5HrCH0RsJkghNEvNKW2hGrJqzV8revVctgSdTvFZuYLnE/exec";
+var LOG_TOKEN = "wati-plan-features-2026"; /* must match SHARED_TOKEN in Code.gs */
+
+function rid(n){ var a = "abcdefghijklmnopqrstuvwxyz0123456789", s = "", r = (window.crypto && crypto.getRandomValues) ? crypto.getRandomValues(new Uint8Array(n)) : null;
+  for (var i = 0; i < n; i++) s += a[(r ? r[i] : Math.floor(Math.random() * 256)) % 36]; return s; }
+function getCookie(k){ var m = document.cookie.match(new RegExp("(?:^|; )" + k + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : null; }
+function setCookie(k, v){ try{ document.cookie = k + "=" + encodeURIComponent(v) + "; max-age=34560000; path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : ""); }catch(e){} }
+
+/* One random ID per browser, kept in a cookie and in local storage. */
+var VID = getCookie("wfm_vid") || store("wfm-vid");
+if (!VID || !/^[a-z0-9]{8,64}$/.test(VID)) VID = "v" + rid(23);
+setCookie("wfm_vid", VID); store("wfm-vid", VID);
+
+/* A session ends after 30 minutes without activity. */
+var SID = (function(){ var s = null, t = 0; try{ s = sessionStorage.getItem("wfm-sid"); t = +sessionStorage.getItem("wfm-sid-t") || 0; }catch(e){}
+  if (!s || Date.now() - t > 1800000) s = "s" + rid(15); return s; })();
+function touchSession(){ try{ sessionStorage.setItem("wfm-sid", SID); sessionStorage.setItem("wfm-sid-t", String(Date.now())); }catch(e){} }
+
+/* Name: from a personal link (?u=Shreya) or the prompt. Optional. */
+var NAME = (function(){ var u = new URLSearchParams(location.search).get("u"); if (u){ u = u.slice(0, 60); store("wfm-name", u); return u; } return store("wfm-name") || ""; })();
+
+var DEVICE = (function(){ var ua = navigator.userAgent, b = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Other";
+  var d = /Mobi|Android|iPhone/.test(ua) ? "Mobile" : /iPad|Tablet/.test(ua) ? "Tablet" : "Desktop"; return d + " · " + b; })();
+
+var QUEUE = [], flushT = null;
+function track(type, region, detail){
+  touchSession();
+  if (!LOG_ENDPOINT || LOG_ENDPOINT.indexOf("__") === 0) return;
+  QUEUE.push({ id: "e" + rid(15), type: type, region: region || "", detail: detail || "" });
+  clearTimeout(flushT); flushT = setTimeout(flush, 3000);
+}
+function payload(){ var ev = QUEUE.splice(0, 50); return ev.length ? JSON.stringify({ token: LOG_TOKEN, visitorId: VID, sessionId: SID, name: NAME, device: DEVICE, page: location.pathname, events: ev }) : null; }
+function flush(useBeacon){
+  var body = payload(); if (!body) return;
+  if (useBeacon && navigator.sendBeacon){ try{ if (navigator.sendBeacon(LOG_ENDPOINT, new Blob([body], { type: "text/plain;charset=utf-8" }))) return; }catch(e){} }
+  try{ fetch(LOG_ENDPOINT, { method: "POST", mode: "no-cors", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: body }); }catch(e){}
+  if (QUEUE.length) flush(useBeacon);
+}
+document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "hidden") flush(true); });
+window.addEventListener("pagehide", function(){ flush(true); });
+
+/* Help article clicks */
+main.addEventListener("click", function(e){
+  var a = e.target.closest && e.target.closest(".flink"); if (!a) return;
+  var row = a.closest("tr"), f = row && row.querySelector(".fn");
+  track("help", current, (f ? f.textContent : "") + (a.textContent.indexOf("Search") === 0 ? " | search" : ""));
+});
+
+/* Optional name prompt, shown once, only when logging is on. */
+(function(){
+  if (!LOG_ENDPOINT || LOG_ENDPOINT.indexOf("__") === 0 || NAME || store("wfm-name-skip") === "1") return;
+  var box = document.getElementById("who"); box.classList.remove("hidden");
+  var input = document.getElementById("whoName");
+  function close(){ box.classList.add("hidden"); }
+  document.getElementById("whoSave").addEventListener("click", function(){
+    var v = input.value.trim().slice(0, 60); if (!v){ input.focus(); return; }
+    NAME = v; store("wfm-name", v); track("name", current, "set"); close(); renderWho();
+  });
+  input.addEventListener("keydown", function(e){ if (e.key === "Enter") document.getElementById("whoSave").click(); });
+  document.getElementById("whoSkip").addEventListener("click", function(){ store("wfm-name-skip", "1"); close(); });
+})();
+function renderWho(){
+  var el = document.getElementById("whoFoot"); if (!el) return;
+  if (!LOG_ENDPOINT || LOG_ENDPOINT.indexOf("__") === 0){ el.textContent = ""; return; }
+  el.innerHTML = (NAME ? "Logged as " + esc(NAME) + " · " : "") + '<a href="#" id="whoChange">' + (NAME ? "change" : "add your name") + '</a>';
+  document.getElementById("whoChange").addEventListener("click", function(e){ e.preventDefault(); var v = prompt("Your name", NAME || ""); if (v === null) return; v = v.trim().slice(0, 60); NAME = v; store("wfm-name", v); if (v) track("name", current, "changed"); renderWho(); });
+}
+renderWho();
+track("open", current, (location.hash ? "link " + location.hash : "direct") + (document.referrer ? " | from " + document.referrer.replace(/^https?:\/\//, "").split("/")[0] : ""));
 window.addEventListener("beforeprint", function(){ main.querySelectorAll("details").forEach(function(d){ d.open = true; }); });
 </script>
 </body>
