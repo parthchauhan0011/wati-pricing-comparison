@@ -1242,6 +1242,23 @@ function goToRow(id) {
    addon: name of a row in the region's add-on table whose prices are appended. */
 var KBU = "https://support.wati.io/en/articles/";
 var FAQ = [
+ { id: "messages", q: ["are messages included in the subscription", "conversational messages included in the plan", "marketing messages included in subscription", "does the plan include messages", "free messages in plan"],
+   kw: "messages included subscription conversational conversation wallet charged separately",
+   a: "No. The plan price covers the platform (users, automations, AI credits and features). WhatsApp messages are charged separately from a prepaid wallet, per message, at the region's rate card: by category (marketing, utility, authentication, service) and by the recipient's country. Inbound messages and conversations from Click-to-WhatsApp ads are free, and so are the first 1,000 service messages a month.",
+   links: [["Service messages and click-to-WhatsApp ads pricing", KBU + "16954666-whatsapp-business-platform-api-pricing-changes-service-messages-and-click-to-message-ads"]], rows: ["Marketing", "Utility", "Service (after the free 1,000)"] },
+ { id: "shopify", q: ["shopify any additional cost", "is shopify integration free", "shopify price", "shopify app cost", "shopify features per plan"],
+   kw: "shopify store ecommerce app cost",
+   a: "Yes. The Shopify app is billed separately at USD 4.99 a month on every plan (the rate card's Features tab lists 4.9). Catalog sync, checkout, abandoned cart recovery and Shopify triggers work on every plan. Segment sync, the newer triggers and Astra for Shopify need Pro or Business. CDP attributes and campaign ROI are Business only.",
+   links: [["Integrating Shopify", "https://support.wati.io/en/collections/15693016-integrating-shopify"]], rows: ["Shopify app", "Astra for Shopify (AI commerce agent)", "Shopify CDP attributes (lifetime spend, AOV, lifecycle stage)"] },
+ { id: "googleads", q: ["google ads", "what plan is google ad integration available on", "google click to message ads", "tiktok ads analytics"],
+   kw: "google tiktok ads ad click message whitelisting whitelisted",
+   a: "Google click-to-message ads are Business only. The Google and TikTok ads analytics view on the ads page is also Business only and appears once the ad account is whitelisted; whitelisting is requested through the Ads team. Meta Click-to-WhatsApp ads work on every plan, with the CTWA add-on for conversion tracking.",
+   links: [["Click-to-WhatsApp and ads pricing", KBU + "16954666-whatsapp-business-platform-api-pricing-changes-service-messages-and-click-to-message-ads"]], rows: ["Google click-to-message ads", "Google and TikTok ads analytics view"] },
+ { id: "retry", q: ["can growth do auto retry campaigns", "retry failed campaign", "auto retry failed messages", "campaign retry", "retry failed broadcast"],
+   kw: "retry auto failed failure campaign broadcast pacing 131049",
+   a: "Campaigns paused by Meta's template pacing can be retried for only the failed contacts, with a new template or an AI-fixed one: that's Smart Campaign Pacing, on every plan. Separately, messages that fail with Meta error 131049 (\"Meta chose not to deliver\") are auto-retried every 24 hours for up to 7 days from the dashboard. The API version (Auto retry API) is Pro and Business; the update doesn't state the plan for the dashboard version, so confirm before promising it on Growth.",
+   links: [["Manage and retry paused campaigns", KBU + "14119866-how-to-manage-and-retry-campaigns-paused-due-to-template-pacing"], ["Auto retry API", "https://docs.wati.io/reference/enable-auto-retry"]], rows: ["Smart campaign pacing", "Auto retry API"] },
+
  { id: "triggers", q: ["how do automation triggers work", "what counts as an automation trigger", "do triggers reset", "pro quarterly automation triggers 2k every month or 6k", "automation sessions limit"],
    kw: "trigger triggers automation session sessions count counts reset quarterly runs quota",
    a: "Each time an automation fires it counts as one trigger: a keyword that starts a chatbot is one, a keyword reply plus a separately triggered chatbot is two. Chatbots an operator starts from the Team Inbox, and templates or chatbots started through the API, don't count. The allowance (1,000 / 2,000 / 5,000 a month) resets on the billing date and doesn't carry over. When it runs out, automations stop until you buy more, upgrade or the cycle resets; email alerts go out at 80%, 90% and 100%. For quarterly plans, confirm with billing whether the allowance resets monthly.",
@@ -1330,7 +1347,7 @@ var FAQ = [
    kw: "quarterly quarter billing cycle",
    a: "Quarterly billing is self-serve in every region except China (since 10 Dec 2026), at about 10% under monthly. Check the region's plan prices for the exact figures.",
    links: [], rows: ["Quarterly price (per month)"] },
- { id: "astra", q: ["is astra included", "how many astra agents", "astra voice agent", "standard plan astra", "astra outbound calling"],
+ { id: "astra", q: ["is astra included", "how many astra agents", "astra voice agent", "standard plan astra", "astra outbound calling", "astra available on growth", "is astra on growth plan"],
    kw: "astra agent agents voice included bundle outbound",
    a: "Astra comes with every Wati plan at no extra cost (Oct to Nov 2026): 1 agent on Growth, 2 on Pro, unlimited on Business. Voice agents, call recording and transcripts, and the outbound calling API are Business only.",
    links: [["Wati and Astra bundle plans", KBU + "17565154-understanding-wati-and-astra-bundle-plans-and-ai-credits"], ["Astra outbound calling API", KBU + "19021273-how-to-set-up-and-use-the-astra-outbound-calling-api"]], rows: ["Astra AI agents", "Voice AI agent and custom voices"] },
@@ -1356,6 +1373,7 @@ var FAQ = [
    3. Write the answer from the page's own data, with a plan table and help links.
    ===================================================================== */
 var STOP = "a an the is are am be was were do does did can could would should will shall may might of to in on at for from by with and or not no yes it its this that these those there here what which who whom whose when where why how i we you they he she me my our your their us them have has had get gets got any some all plan plans tier version available availability include includes included including support supported supports offer offers feature features option options possible able there please tell show give know need want customer client prospect lead wati also just only about under per much many".split(" ");
+STOP = STOP.concat("additional extra any else".split(" "));
 STOP = STOP.concat("en el la los las de del para con se es un una que por como hay puede pode tem um uma do da no na os as".split(" "));
 var STOPSET = {}; STOP.forEach(function (w) { STOPSET[w] = 1; });
 STOPSET["much"] = 0; STOPSET["many"] = 0; /* kept for intent, removed later */
@@ -1573,6 +1591,20 @@ function answer(q) {
   var v = V[vid], A = null, top = null;
   if (P.cmp && P.plans.length >= 2) A = compareAnswer(P, tab);
   var ranked = P.terms.length ? score(P, docsFor(tab, vid)) : [];
+  /* A few phrasings AEs use often go straight to a curated answer. */
+  var lowq = q.toLowerCase(), force = null;
+  if (/\b(messages?|conversations?|conversational)\b.*\b(included?|includes|part of|covered)\b|\b(subscription|plan)\b.*\binclud\w*\b.*\bmessages?\b/.test(lowq)) force = "messages";
+  else if (/\bshopify\b.*\b(cost|price|pricing|charge|charged|free|paid|additional|extra|fee)\b|\b(cost|price|charge|fee)\b.*\bshopify\b/.test(lowq)) force = "shopify";
+  else if (/\bastra\b/.test(lowq) && !/voice|channel|training|knowledge|\bkb\b|outbound|learn|shopify|credit|call/.test(lowq)) force = "astra";
+  else if (/\bgoogle\b.*\bads?\b|\bgoogle ad/.test(lowq)) force = "googleads";
+  else if (/\bretry|\bretries|re-try/.test(lowq) && !/\bapi\b/.test(lowq)) force = "retry";
+  if (force) {
+    var fd = null; ranked.some(function (d) { if (d.type === "faq" && d.faq.id === force) { fd = d; return true; } return false; });
+    if (!fd) { var ff = FAQ.filter(function (x) { return x.id === force; })[0]; fd = { type: "faq", faq: ff, score: 99, hits: 1 }; }
+    fd.score = 99; fd.hits = Math.max(fd.hits, 1);
+    ranked = [fd].concat(ranked.filter(function (d) { return d !== fd; }));
+    if (P.price && force !== "shopify") P.price = false;
+  }
   top = ranked[0];
   var strong = top && top.score >= 3.2 && top.hits >= 1;
   if (!A && P.calc && !strong) A = { text: v.calc ? "Open the " + v.name + " calculator to price this customer's plan and messages." : "There's no " + v.name + " calculator yet. Use the Middle East calculator (USD) for message costs.", ctx: "Calculator", links: [[v.calc ? "Open " + v.name + " calculator" : "Middle East calculator", v.calc || V["middle-east"].calc]] };
@@ -1608,7 +1640,7 @@ function answer(q) {
 }
 
 /* ---------- UI ---------- */
-var askIn = document.getElementById("q"), panel = document.getElementById("ans"), lastQ = "", lastAskId = null;
+var askIn = document.getElementById("q"), panel = document.getElementById("ans"), lastQ = "", lastAskId = null, lastLog = { key: "", t: 0 };
 var EXAMPLES = ["Is carousel on Growth?", "Price of Pro", "Round robin price", "Difference between Pro and Business", "How many chatbots on Growth?", "Do AI credits carry over?", "BYOA price", "Does Growth have webhooks?", "Marketing message rate"];
 function renderExamples() {
   panel.innerHTML = '<div class="ans__ex"><div class="ans__ctx">Ask about ' + esc(TABS.filter(function (t) { return t[0] === current; })[0][1]) + ', for example</div>' + EXAMPLES.map(function (e) { return '<button type="button" class="chipq" data-q="' + esc(e) + '">' + esc(e) + '</button>'; }).join("") + '</div>';
@@ -1636,7 +1668,12 @@ function runAsk() {
   if (q.length < 2) { renderExamples(); askIn.focus(); return; }
   var A = answer(q); renderAnswer(A);
   var kind = A.none ? "none" : A.faq ? "faq" : A.diffMode ? "compare" : (A.rows && A.rows[0] ? A.rows[0].kind : "summary");
-  lastAskId = track("ask", A.tab, q, { variant: A.vid, section: A.section, q: q, a: A.text, m: A.matched, k: kind });
+  /* The same question asked again in the same price list within 15 seconds is shown but not logged twice. */
+  var key = A.vid + "|" + q.toLowerCase(), now = Date.now();
+  if (!(lastLog.key === key && now - lastLog.t < 15000)) {
+    lastAskId = track("ask", A.tab, q, { variant: A.vid, section: A.section, q: q, a: A.text, m: A.matched, k: kind });
+    lastLog = { key: key, t: now };
+  }
   var fb = panel.querySelector(".ans__fb"); if (fb) fb.dataset.ask = lastAskId || "";
 }
 document.getElementById("askForm").addEventListener("submit", function (e) { e.preventDefault(); runAsk(); });
